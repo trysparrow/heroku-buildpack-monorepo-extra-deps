@@ -14,7 +14,17 @@ Enter the Monorepo buildpack, which is a copy of [heroku-buildpack-multi-procfil
    `heroku buildpacks:add -a <app> https://github.com/lstoll/heroku-buildpack-monorepo`
 4. For each app, `git push git@heroku.com:<app> master`
 
-Optionally, set `APP_EXTRA_PATHS` to a space-separated list of other repo paths to keep. Each keeps its relative path under the app root, e.g. `entitlement-tracking` ends up at `/app/entitlement-tracking`.
+Optionally, list other repo paths to keep in `<APP_BASE>/.extra-paths`, one per line. Blank lines and `#` comments are ignored:
+
+```
+# Shared Python modules
+entitlement-tracking
+eligibility
+```
+
+Without that file, the buildpack reads the space-separated `APP_EXTRA_PATHS` config var instead. Each path keeps its relative path under the app root, e.g. `entitlement-tracking` ends up at `/app/entitlement-tracking`. A listed path that doesn't exist fails the build.
+
+If a listed path has a `src/` directory, it is appended to `PYTHONPATH` on the dyno, e.g. `/app/entitlement-tracking/src`.
 
 Note: If you already have other buildpacks defined, you'll need to make sure that the heroku-buildpack-monorepo buildpack is defined first. You can do this by adding `-i 1` to the `heroku buildpacks:add` command.
 

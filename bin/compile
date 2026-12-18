@@ -18,8 +18,14 @@ if [ ! -f "${ENV_DIR}/APP_BASE" ]; then
     exit 1
 fi
 APP_BASE="$(cat "${ENV_DIR}/APP_BASE")"
-# Optional space-separated repo paths to keep alongside APP_BASE.
-APP_EXTRA_PATHS="$(cat "${ENV_DIR}/APP_EXTRA_PATHS" 2>/dev/null)"
+# Optional repo paths to keep alongside APP_BASE: one per line in
+# APP_BASE/.extra-paths, else the space-separated APP_EXTRA_PATHS config var.
+MANIFEST="${BUILD_DIR}/${APP_BASE}/.extra-paths"
+if [ -f "$MANIFEST" ]; then
+    APP_EXTRA_PATHS="$(sed -e 's/#.*//' "$MANIFEST" | xargs)"
+else
+    APP_EXTRA_PATHS="$(cat "${ENV_DIR}/APP_EXTRA_PATHS" 2>/dev/null | xargs)"
+fi
 
 (
     for path in $APP_EXTRA_PATHS; do
@@ -38,4 +44,19 @@ if [ $? -ne 0 ]; then
 fi
 
 echo "Copied ${APP_BASE} ${APP_EXTRA_PATHS} to root of app successfully" | indent
+
+PYTHON_PATHS=""
+for path in $APP_EXTRA_PATHS; do
+    if [ -d "${BUILD_DIR}/${path}/src" ]; then
+        PYTHON_PATHS="${PYTHON_PATHS}:\$HOME/${path}/src"
+    fi
+done
+if [ -n "$PYTHON_PATHS" ]; then
+    mkdir -p "${BUILD_DIR}/.profile.d"
+    # heroku/python's .profile.d script only defaults PYTHONPATH to $HOME, so
+    # falling back to $HOME here gives the same result whichever runs first.
+    echo "export PYTHONPATH=\"\${PYTHONPATH:-\$HOME}${PYTHON_PATHS}\"" \
+        > "${BUILD_DIR}/.profile.d/extra-paths.sh"
+    echo "Added ${PYTHON_PATHS#:} to PYTHONPATH" | indent
+fi
 
