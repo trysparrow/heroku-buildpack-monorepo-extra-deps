@@ -48,15 +48,25 @@ echo "Copied ${APP_BASE} ${APP_EXTRA_PATHS} to root of app successfully" | inden
 PYTHON_PATHS=""
 for path in $APP_EXTRA_PATHS; do
     if [ -d "${BUILD_DIR}/${path}/src" ]; then
-        PYTHON_PATHS="${PYTHON_PATHS}:\$HOME/${path}/src"
+        PYTHON_PATHS="${PYTHON_PATHS} \"\$HOME/${path}/src\""
     fi
 done
 if [ -n "$PYTHON_PATHS" ]; then
     mkdir -p "${BUILD_DIR}/.profile.d"
     # heroku/python's .profile.d script only defaults PYTHONPATH to $HOME, so
     # falling back to $HOME here gives the same result whichever runs first.
-    echo "export PYTHONPATH=\"\${PYTHONPATH:-\$HOME}${PYTHON_PATHS}\"" \
-        > "${BUILD_DIR}/.profile.d/extra-paths.sh"
-    echo "Added ${PYTHON_PATHS#:} to PYTHONPATH" | indent
+    # Entries already on PYTHONPATH (e.g. from a config var) are skipped.
+    cat > "${BUILD_DIR}/.profile.d/extra-paths.sh" <<EOF
+PYTHONPATH="\${PYTHONPATH:-\$HOME}"
+for extra_path in${PYTHON_PATHS}; do
+    case ":\$PYTHONPATH:" in
+        *":\$extra_path:"*) ;;
+        *) PYTHONPATH="\$PYTHONPATH:\$extra_path" ;;
+    esac
+done
+unset extra_path
+export PYTHONPATH
+EOF
+    echo "Added${PYTHON_PATHS} to PYTHONPATH" | indent
 fi
 
